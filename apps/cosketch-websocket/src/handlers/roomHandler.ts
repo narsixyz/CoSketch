@@ -1,6 +1,7 @@
 import { WebSocket } from "ws";
 import { logger } from "../utils/logger";
-import { deleteUserCanvasInRoom } from "@repo/database";
+import { deleteUserCanvasInRoom, getUserById } from "@repo/database";
+import { addPerson, getPeople, removePerson } from "../utils/presence";
 import {
   addUserToRoom,
   isUserInRoom,
@@ -21,14 +22,7 @@ export const handleRoomEvent = async (
       if (!isUserInRoom(socket, room)) {
         addUserToRoom(socket, room);
         logger.info(`User ${userId} joined room ${room}`);
-        broadcastToRoom(
-          room,
-          {
-            type: "user:connected",
-            message: `User ${userId} joined`,
-          },
-          socket
-        );
+        await announce(socket, room, userId);
       }
       break;
 
@@ -39,6 +33,35 @@ export const handleRoomEvent = async (
       }
       break;
   }
+};
+
+/** Tells the board who has joined, and tells them who is already there. */
+const announce = async (socket: WebSocket, room: string, userId: string) => {
+  let name = "";
+  try {
+    name = (await getUserById(userId))?.name?.trim() ?? "";
+  } catch (error) {
+    logger.error(`Could not look up the name of user ${userId}:`, error);
+  }
+
+  // They may have closed the board while their name was being looked up.
+  if (!isUserInRoom(socket, room) || socket.readyState !== WebSocket.OPEN) {
+    return;
+  }
+
+  const person = addPerson(socket, room, { userId, name: name || "Someone" });
+  socket.send(
+    JSON.stringify({
+      type: "presence:sync",
+      self: person.id,
+      people: getPeople(room),
+    })
+  );
+  broadcastToRoom(
+    room,
+    { type: "user:connected", message: `${person.name} joined`, person },
+    socket
+  );
 };
 
 // Handle Disconnect (Keep Canvas)
@@ -78,6 +101,19 @@ export const removeUserFromRoom = async (
 
   try {
     removeUser(socket, room);
+    const person = removePerson(socket, room);
+    // Before the slower clean up below, so nobody is left looking at their cursor
+    if (person) {
+      broadcastToRoom(
+        room,
+        {
+          type: "user:disconnected",
+          message: `${person.name} left`,
+          id: person.id,
+        },
+        socket
+      );
+    }
 
     const roomSize = rooms[room]?.size || 0;
     logger.info(
@@ -100,26 +136,17 @@ export const removeUserFromRoom = async (
     logger.error(`Error while removing user ${userId} from room ${room}:`, err);
   } finally {
     if (rooms[room]) {
-      cleanupRoom(room, socket);
+      cleanupRoom(room);
     }
   }
 };
 
 // Remove Room if Empty
-const cleanupRoom = (room: string, socket: WebSocket) => {
+const cleanupRoom = (room: string) => {
   const userCount = rooms[room]?.size || 0;
 
   if (userCount === 0) {
     delete rooms[room];
     logger.info(`Room ${room} deleted (no users left).`);
-  } else {
-    broadcastToRoom(
-      room,
-      {
-        type: "user:disconnected",
-        message: `A user left the room`,
-      },
-      socket
-    );
   }
 };

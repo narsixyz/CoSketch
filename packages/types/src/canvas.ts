@@ -62,6 +62,31 @@ export const canvasMessageSchema = z.object({
 
 export type CanvasMessage = z.infer<typeof canvasMessageSchema>;
 
+/* --------------------- Presence --------------------- */
+/** One open board. Someone with two tabs open is two of these, with one userId. */
+export const personSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  name: z.string(),
+  /** Which of the cursor colours is theirs. Everyone on the board sees the same one. */
+  color: z.number().int().nonnegative(),
+});
+
+export type Person = z.infer<typeof personSchema>;
+
+/** x and y are places on the board, not on anyone's screen. */
+export const cursorMessageSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("cursor:move"),
+    room: z.string(),
+    x: z.number().finite(),
+    y: z.number().finite(),
+  }),
+  z.object({ type: z.literal("cursor:leave"), room: z.string() }),
+]);
+
+export type CursorMessage = z.infer<typeof cursorMessageSchema>;
+
 /* --------------------- Broadcast Message (to frontend) --------------------- */
 
 export const BroadcastMessage = z.discriminatedUnion("type", [
@@ -88,13 +113,26 @@ export const BroadcastMessage = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("user:connected"),
     message: z.string(),
-    userId: z.string().optional(),
+    person: personSchema.optional(),
   }),
   z.object({
     type: z.literal("user:disconnected"),
     message: z.string(),
-    userId: z.string().optional(),
+    id: z.string().optional(),
   }),
+  // Sent once to whoever has just joined
+  z.object({
+    type: z.literal("presence:sync"),
+    self: z.string(),
+    people: z.array(personSchema),
+  }),
+  z.object({
+    type: z.literal("cursor:move"),
+    id: z.string(),
+    x: z.number(),
+    y: z.number(),
+  }),
+  z.object({ type: z.literal("cursor:leave"), id: z.string() }),
   z.object({
     type: z.literal("error"),
     message: z.string(),

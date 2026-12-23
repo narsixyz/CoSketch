@@ -183,6 +183,121 @@ body:has(.canvas-surface) {
   background: linear-gradient(to top right, transparent 46%, var(--danger) 46% 54%, transparent 54%);
 }
 
+/* ── Everyone else's cursors ── */
+.canvas-cursors {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.canvas-cursors > div {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  will-change: transform;
+}
+
+.canvas-cursors path {
+  fill: var(--who);
+  stroke: #fff;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.canvas-cursors span {
+  position: absolute;
+  top: 19px;
+  left: 14px;
+  max-width: 160px;
+  padding: 3px 9px 4px;
+  overflow: hidden;
+  border-radius: 4px 12px 12px;
+  background: var(--who);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Who is on the board ── */
+.canvas-people {
+  position: relative;
+}
+
+/* On a phone the list lines up with the edge of the screen instead. */
+.canvas-row .canvas-people {
+  position: static;
+}
+
+.canvas-people > button {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding-inline: 4px;
+  border-radius: 14px;
+}
+
+.canvas-face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--hover);
+  box-shadow: 0 0 0 2px var(--paper);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.canvas-face:not([style]) {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.canvas-people > button > * + * {
+  margin-left: -7px;
+}
+
+.canvas-people > .canvas-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 240px;
+  max-height: min(360px, 60dvh);
+  padding: 14px;
+  overflow-y: auto;
+}
+
+.canvas-people p {
+  color: var(--soft);
+  font-size: 15px;
+}
+
+.canvas-people li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.canvas-people li > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas-people small {
+  margin-left: auto;
+  color: var(--soft);
+  font-size: 14px;
+}
+
 /* ── Share ── */
 .canvas-share {
   position: absolute;

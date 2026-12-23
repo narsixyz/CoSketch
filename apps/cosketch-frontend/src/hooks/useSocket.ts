@@ -1,4 +1,4 @@
-import { IncomingMessage, Shape } from '@repo/types';
+import { CursorMessage, IncomingMessage, Shape } from '@repo/types';
 import { useEffect, useRef, useCallback } from 'react';
 import { WS_URL } from '@/config';
 
@@ -14,7 +14,8 @@ export type CanvasMessage =
       room: string;
       shapeId: string;
     }
-  | { type: 'canvas:clear'; room: string };
+  | { type: 'canvas:clear'; room: string }
+  | CursorMessage;
 
 export type EventCallback = (message: IncomingMessage) => void;
 
@@ -59,7 +60,7 @@ export const useSocket = ({
     const socket = socketRef.current || globalSocket;
     if (socket && socket.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify(message));
-    } else {
+    } else if (!message.type.startsWith('cursor:')) {
       console.warn('Tried to send message when socket is not open:', message);
     }
   }, []);
@@ -119,8 +120,14 @@ export const useSocket = ({
       activeConnections++;
 
       socket.onopen = () => {
-        console.log('WebSocket connected successfully');
         connectingRef.current = false;
+        // The board was closed while this was connecting. Joining now would
+        // leave this person on it as a ghost.
+        if (!componentMountedRef.current) {
+          socket.close();
+          return;
+        }
+        console.log('WebSocket connected successfully');
         retryCount.current = 0;
         activeRoomId = roomId;
 
@@ -164,7 +171,9 @@ export const useSocket = ({
             10000,
           );
           console.log(`Will retry in ${delay}ms...`);
-          setTimeout(connectWebSocket, delay);
+          setTimeout(() => {
+            if (componentMountedRef.current) connectWebSocket();
+          }, delay);
         }
       };
 

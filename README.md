@@ -87,6 +87,8 @@ CoSketch offers a rich set of features for real-time collaborative sketching:
 - **Multi-User Collaboration**
 
 - Seamless live editing experience for multiple participants.
+- Everyone's cursor moves on your board as they move it, with their name and colour.
+- See who has the board open right now.
 
 - **Persistent Storage**
 

@@ -1,4 +1,4 @@
-import { WebSocketServer } from "ws";
+import { WebSocket, WebSocketServer } from "ws";
 import { authenticateWebSocket } from "../services/auth";
 import { getToken } from "../services/getToken";
 import {
@@ -7,11 +7,30 @@ import {
   handleUserDisconnect,
 } from "./roomHandler";
 import { handleCanvasEvent } from "./canvasHandler";
+import { handleCursorEvent } from "./cursorHandler";
 import { logger } from "../utils/logger";
 import { PORT } from "../config";
 // import { rooms, isUserInRoom } from "../utils/roomManager";
 
+/** How often each connection is checked, in milliseconds. */
+const HEARTBEAT = Number(process.env.HEARTBEAT_MS) || 30_000;
+
 export const setupWebSocketServer = (wss: WebSocketServer) => {
+  // A laptop that sleeps or loses its network never says goodbye. Anyone who
+  // misses a whole beat is dropped, so they don't stay on the board as a ghost.
+  const answered = new WeakSet<WebSocket>();
+  const heartbeat = setInterval(() => {
+    wss.clients.forEach((socket) => {
+      if (!answered.has(socket)) {
+        socket.terminate();
+        return;
+      }
+      answered.delete(socket);
+      socket.ping();
+    });
+  }, HEARTBEAT);
+  wss.on("close", () => clearInterval(heartbeat));
+
   wss.on("connection", (socket, request) => {
     const url = request.url;
     if (!url) {
@@ -32,6 +51,9 @@ export const setupWebSocketServer = (wss: WebSocketServer) => {
     const userId = userAuthenticated.id;
     logger.info(`User ${userId} connected`);
 
+    answered.add(socket);
+    socket.on("pong", () => answered.add(socket));
+
     // Handle incoming messages
     socket.on("message", (data) => {
       try {
@@ -48,6 +70,11 @@ export const setupWebSocketServer = (wss: WebSocketServer) => {
           case "canvas:erase":
           case "canvas:update":
             handleCanvasEvent(socket, message, userId);
+            break;
+
+          case "cursor:move":
+          case "cursor:leave":
+            handleCursorEvent(socket, message);
             break;
 
           default:

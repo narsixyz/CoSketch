@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import CanvasZoom from './footer/canvas-zoom';
 import CanvasHeader from './header/canvas-header';
 import { CanvasEngine } from '@/canvas_engine/CanvasEngine';
@@ -16,6 +16,9 @@ import { IncomingMessage } from '@repo/types';
 import toast from 'react-hot-toast';
 import { UserPlus, UserMinus } from 'lucide-react';
 import { useSocket } from '@/hooks/useSocket';
+import useSendCursor from '@/hooks/useSendCursor';
+import { usePresenceStore } from '@/stores/presence.store';
+import LiveCursors, { type Cursors } from './live-cursors';
 
 interface CanvasProps {
   roomId: string;
@@ -38,6 +41,7 @@ const cursorStyles = {
 const Canvas: React.FC<CanvasProps> = ({ roomId }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const { canvasEngine, setCanvasEngine } = useCanvasEngineStore();
+  const cursors = useRef<Cursors>(new Map());
   const token = localStorage.getItem('token')?.split(' ')[1];
 
   // Canvas style properties - moved before conditional checks
@@ -54,8 +58,64 @@ const Canvas: React.FC<CanvasProps> = ({ roomId }) => {
   const grid = useGridStore(s => s.grid);
   const theme = useBoardThemeStore(s => s.theme);
 
+  /** Handles the messages about people. Returns false for the ones about the drawing. */
+  const handlePresence = (message: IncomingMessage) => {
+    const { people, sync, join, leave } = usePresenceStore.getState();
+    const isHere = (userId: string) =>
+      usePresenceStore.getState().people.some(person => person.userId === userId);
+
+    switch (message.type) {
+      case 'presence:sync':
+        cursors.current.clear();
+        sync(message.self, message.people);
+        return true;
+
+      case 'user:connected': {
+        const { person } = message;
+        // A second tab is not a second person. One notice at a time, however many arrive.
+        if (person && !isHere(person.userId)) {
+          toast(`${person.name} joined the board`, { id: 'people', icon: <UserPlus size={18} /> });
+        }
+        if (person) join(person);
+        return true;
+      }
+
+      case 'user:disconnected': {
+        const person = people.find(({ id }) => id === message.id);
+        if (!person) return true;
+        cursors.current.delete(person.id);
+        leave(person.id);
+        if (!isHere(person.userId)) {
+          toast(`${person.name} left the board`, { id: 'people', icon: <UserMinus size={18} /> });
+        }
+        return true;
+      }
+
+      case 'cursor:move': {
+        const { id, x, y } = message;
+        const cursor = cursors.current.get(id);
+        if (cursor) Object.assign(cursor, { x, y });
+        else cursors.current.set(id, { x, y, shownX: x, shownY: y });
+        return true;
+      }
+
+      case 'cursor:leave':
+        cursors.current.delete(message.id);
+        return true;
+
+      default:
+        return false;
+    }
+  };
+
+  const clearPresence = useCallback(() => {
+    cursors.current.clear();
+    usePresenceStore.getState().clear();
+  }, []);
+
   const handleOnMessage = (message: IncomingMessage) => {
-    if (!canvasEngine) return;
+    // Who is here doesn't wait for the drawing to be ready.
+    if (handlePresence(message) || !canvasEngine) return;
 
     switch (message.type) {
       case 'canvas:draw':
@@ -74,14 +134,6 @@ const Canvas: React.FC<CanvasProps> = ({ roomId }) => {
         canvasEngine.OnClearMessage();
         break;
 
-      case 'user:connected':
-        toast('Someone joined the board', { icon: <UserPlus size={18} /> });
-        break;
-
-      case 'user:disconnected':
-        toast('Someone left the board', { icon: <UserMinus size={18} /> });
-        break;
-
       case 'error':
         console.error('WebSocket error:', message.message);
         break;
@@ -96,8 +148,12 @@ const Canvas: React.FC<CanvasProps> = ({ roomId }) => {
     token: token || '',
     onMessage: handleOnMessage,
     onOpen: () => console.log('Connected'),
-    onClose: () => console.log('Disconnected'),
+    // Without a connection there is no knowing who is still here.
+    onClose: clearPresence,
   });
+
+  useSendCursor(canvasRef, canvasEngine, roomId, sendMessage);
+  useEffect(() => clearPresence, [clearPresence]);
 
   // Initialize canvas and controllers
   useEffect(() => {
@@ -205,6 +261,7 @@ const Canvas: React.FC<CanvasProps> = ({ roomId }) => {
 
       <Sidebar roomId={roomId} sendMessage={sendMessage} selectedTool={selectedTool} />
       <canvas ref={canvasRef} className='canvas-surface fixed inset-0 z-0 h-screen w-screen touch-none' />
+      {canvasEngine && <LiveCursors engine={canvasEngine} cursors={cursors} />}
       {/* Mobile bottom toolbar — phones and tablets */}
       <MobileToolbar />
       <CanvasZoom />

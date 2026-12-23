@@ -290,11 +290,16 @@ export class CanvasEngine {
   };
 
   /** Converts screen-space coordinates to world-space coordinates */
-  private screenToWorld(screenX: number, screenY: number): { x: number; y: number } {
+  public screenToWorld(screenX: number, screenY: number): { x: number; y: number } {
     return {
       x: (screenX - this.panX) / this.zoom,
       y: (screenY - this.panY) / this.zoom,
     };
+  }
+
+  /** Converts a place on the board to where it is on this screen */
+  public worldToScreen(x: number, y: number): { x: number; y: number } {
+    return { x: x * this.zoom + this.panX, y: y * this.zoom + this.panY };
   }
 
   /** Zoom toward/away from a screen-space point */

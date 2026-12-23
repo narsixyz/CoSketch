@@ -4,6 +4,7 @@ import Toolbar from '../toolbar/toolbar';
 import BackButton from './back-button';
 import GridButton from './grid-button';
 import HistoryButtons from './history-buttons';
+import People from './people';
 import ThemeButton from './theme-button';
 
 interface HeaderProps {
@@ -22,6 +23,9 @@ const CanvasHeader = ({ roomId, sendMessage }: HeaderProps) => (
       <Toolbar roomId={roomId} sendMessage={sendMessage} />
     </div>
     <div>
+      <div className='hidden lg:block'>
+        <People />
+      </div>
       <GridButton />
       <ThemeButton />
       <ShareButton roomId={roomId} />

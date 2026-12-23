@@ -6,6 +6,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { CanvasMessage } from '@/hooks/useSocket';
 import useDismiss from '@/hooks/useDismiss';
 import ClearButton from '../toolbar/clear-button';
+import People from '../header/people';
 import LockButton from '../toolbar/lock-button';
 import { SlidersHorizontal } from 'lucide-react';
 import {
@@ -56,9 +57,12 @@ const Sidebar = ({ roomId, sendMessage, selectedTool }: SidebarProps) => {
           <SlidersHorizontal size={17} />
           Style
         </button>
-        <div className='canvas-panel flex p-1'>
-          <LockButton />
-          <ClearButton roomId={roomId} sendMessage={sendMessage} />
+        <div className='relative flex gap-2'>
+          <People />
+          <div className='canvas-panel flex p-1'>
+            <LockButton />
+            <ClearButton roomId={roomId} sendMessage={sendMessage} />
+          </div>
         </div>
       </div>
       <section className={clsx('canvas-panel canvas-style scrollbar-hide', isHidden ? 'hidden' : isOpen ? 'grid' : 'hidden lg:grid')} aria-label='Style'>
