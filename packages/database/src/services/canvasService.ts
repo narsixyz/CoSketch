@@ -52,8 +52,8 @@ export const clearRoomCanvas = async (roomId: string) => {
 export const getRoomCanvas = async (roomId: string) => {
   return await client.canvas.findMany({
     where: { roomId },
-    take: 50,
-    orderBy: { createdAt: "desc" },
+    // Oldest first, so newer shapes are drawn on top of older ones
+    orderBy: { createdAt: "asc" },
   });
 };
 
