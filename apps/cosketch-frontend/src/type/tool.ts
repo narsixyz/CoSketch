@@ -5,6 +5,7 @@ export type Tool =
   | 'Ellipse'
   | 'Arrow'
   | 'Line'
+  | 'Polygon'
   | 'Freehand'
   | 'Text'
   | 'Eraser';

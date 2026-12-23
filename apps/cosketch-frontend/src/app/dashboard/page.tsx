@@ -5,17 +5,15 @@ import React from 'react';
 import getPageMetadata from '@/lib/getPageMetadata';
 
 export const metadata = getPageMetadata({
-  title: 'Dashboard',
+  title: 'Your boards',
   path: 'dashboard',
 });
 
 const DashboardPage = () => {
   return (
     <ProtectRoute>
-      <main>
-        <DashboardHeader />
-        <DashboardBody />
-      </main>
+      <DashboardHeader />
+      <DashboardBody />
     </ProtectRoute>
   );
 };

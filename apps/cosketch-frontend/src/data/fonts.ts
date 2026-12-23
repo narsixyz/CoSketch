@@ -1,22 +1,10 @@
-import { Fraunces, DM_Sans, Knewave } from 'next/font/google';
+import { Host_Grotesk, Reenie_Beanie, Caveat } from 'next/font/google';
 
-export const fraunces = Fraunces({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-fraunces',
-  style: ['normal', 'italic'],
-});
+/** Everything set in type: a plain, confident grotesque. */
+export const host = Host_Grotesk({ subsets: ['latin'], display: 'swap', variable: '--font-host' });
 
-export const dmSans = DM_Sans({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-dm-sans',
-  weight: ['300', '400', '500', '600', '700'],
-});
+/** Handwriting: text on the canvas, and in the page's drawings. */
+export const pencil = Reenie_Beanie({ subsets: ['latin'], weight: '400', display: 'swap', variable: '--font-pencil' });
 
-export const knewave = Knewave({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-knewave',
-  weight: '400',
-});
+/** Headlines and the name in the logo: the same kind of hand, with a thicker marker. */
+export const marker = Caveat({ subsets: ['latin'], weight: '700', display: 'swap', variable: '--font-marker' });

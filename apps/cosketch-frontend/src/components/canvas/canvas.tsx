@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import CanvasFooter from './footer/canvas-footer';
+import CanvasZoom from './footer/canvas-zoom';
 import CanvasHeader from './header/canvas-header';
 import { CanvasEngine } from '@/canvas_engine/CanvasEngine';
 import Sidebar from './sidebar/sidebar';
@@ -9,6 +9,8 @@ import MobileToolbar from './toolbar/mobile-toolbar';
 import { useCanvasEngineStore } from '@/stores/canvas.store';
 import { useIsShapeSelectedStore } from '@/stores/shape_selected.store';
 import { useCanvasStyleStore } from '@/stores/canvas_style.store';
+import { useBoardThemeStore } from '@/stores/board_theme.store';
+import { useGridStore } from '@/stores/grid.store';
 import { useToolStore } from '@/stores/tool.store';
 import { IncomingMessage } from '@repo/types';
 import toast from 'react-hot-toast';
@@ -29,6 +31,7 @@ const cursorStyles = {
   Ellipse: 'crosshair',
   Arrow: 'default',
   Line: 'crosshair',
+  Polygon: 'crosshair',
   default: 'crosshair',
 };
 
@@ -48,6 +51,8 @@ const Canvas: React.FC<CanvasProps> = ({ roomId }) => {
   } = useCanvasStyleStore();
 
   const selectedTool = useToolStore(s => s.selectedTool);
+  const grid = useGridStore(s => s.grid);
+  const theme = useBoardThemeStore(s => s.theme);
 
   const handleOnMessage = (message: IncomingMessage) => {
     if (!canvasEngine) return;
@@ -70,25 +75,11 @@ const Canvas: React.FC<CanvasProps> = ({ roomId }) => {
         break;
 
       case 'user:connected':
-        toast.success(
-          message.userId
-            ? `${message.userId} has joined the canvas!`
-            : 'A user has joined the canvas!',
-          {
-            icon: <UserPlus className='text-green-500' />,
-          },
-        );
+        toast('Someone joined the board', { icon: <UserPlus size={18} /> });
         break;
 
       case 'user:disconnected':
-        toast(
-          message.userId
-            ? `${message.userId} has left the session.`
-            : 'A user has left the session.',
-          {
-            icon: <UserMinus className='text-red-500' />,
-          },
-        );
+        toast('Someone left the board', { icon: <UserMinus size={18} /> });
         break;
 
       case 'error':
@@ -111,7 +102,6 @@ const Canvas: React.FC<CanvasProps> = ({ roomId }) => {
   // Initialize canvas and controllers
   useEffect(() => {
     if (!token) {
-      toast.error('Redirecting to login...');
       return;
     }
 
@@ -141,6 +131,19 @@ const Canvas: React.FC<CanvasProps> = ({ roomId }) => {
     };
   }, [roomId, sendMessage, setCanvasEngine, token]);
 
+  useEffect(() => {
+    canvasEngine?.setGrid(grid);
+  }, [canvasEngine, grid]);
+
+  // White or dark board
+  useEffect(() => {
+    canvasEngine?.setBoardTheme(theme);
+    document.documentElement.dataset.board = theme;
+    return () => {
+      delete document.documentElement.dataset.board;
+    };
+  }, [canvasEngine, theme]);
+
   // Update selected tool
   useEffect(() => {
     if (!canvasEngine) return;
@@ -153,22 +156,16 @@ const Canvas: React.FC<CanvasProps> = ({ roomId }) => {
 
   // Canvas sizing
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvasEngine) return;
 
     const handleResize = () => {
-      // Use the canvas's rendered CSS size so the drawing buffer always
-      // matches the actual displayed area (robust on mobile viewports).
-      canvas.width = canvas.offsetWidth || window.innerWidth;
-      canvas.height = canvas.offsetHeight || window.innerHeight;
-      if (!canvasEngine) return;
-      canvasEngine.clearCanvas();
+      canvasEngine.resize();
     };
 
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  }, [canvasEngine]);
 
   // Cursor style
   useEffect(() => {
@@ -206,11 +203,11 @@ const Canvas: React.FC<CanvasProps> = ({ roomId }) => {
     <>
       <CanvasHeader roomId={roomId} sendMessage={sendMessage} />
 
-      <Sidebar selectedTool={selectedTool} />
+      <Sidebar roomId={roomId} sendMessage={sendMessage} selectedTool={selectedTool} />
       <canvas ref={canvasRef} className='canvas-surface fixed inset-0 z-0 h-screen w-screen touch-none' />
-      {/* Mobile bottom toolbar — only visible on < md */}
-      <MobileToolbar roomId={roomId} sendMessage={sendMessage} />
-      <CanvasFooter />
+      {/* Mobile bottom toolbar — phones and tablets */}
+      <MobileToolbar />
+      <CanvasZoom />
     </>
   );
 };

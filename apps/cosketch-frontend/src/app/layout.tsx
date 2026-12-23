@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import '@/styles/globals.css';
+import '@/styles/ui.css';
 
-import { dmSans } from '@/data/fonts';
+import { host, marker, pencil } from '@/data/fonts';
 import ReactQueryProvider from '@/lib/react-query';
 import { Toaster } from 'react-hot-toast';
 import siteMetadata from '@/lib/siteMetadata';
@@ -50,7 +51,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang='en' suppressHydrationWarning>
+    <html lang='en' className={`${host.variable} ${marker.variable} ${pencil.variable}`} suppressHydrationWarning>
       {/* Favicons */}
       <link
         rel='icon'
@@ -68,35 +69,24 @@ export default function RootLayout({
       <meta name='apple-mobile-web-app-title' content='CoSketch' />
       <link rel='manifest' href='/favicons/site.webmanifest' />
 
-      <body className={`${dmSans.className} scroll-smooth antialiased`}>
+      <body className='antialiased'>
         <ReactQueryProvider>
           {children}
           <Toaster
-            position='top-right'
-            reverseOrder={false}
+            position='top-center'
             toastOptions={{
               style: {
-                background: '#f9f6ef',
-                color: '#1a1916',
-                borderRadius: '12px',
-                border: '1px solid #e8e2d4',
-                boxShadow:
-                  '0 18px 45px rgba(0,0,0,0.18), 0 0 0 1px rgba(20,20,16,0.02)',
-                padding: '10px 14px',
-                fontSize: '14px',
+                maxWidth: 420,
+                padding: '10px 16px',
+                border: '1px solid var(--rule)',
+                borderRadius: 16,
+                background: 'var(--paper)',
+                boxShadow: 'none',
+                color: 'var(--ink)',
+                fontWeight: 500,
               },
-              success: {
-                iconTheme: {
-                  primary: '#e04e1f',
-                  secondary: '#f5e0d8',
-                },
-              },
-              error: {
-                iconTheme: {
-                  primary: '#1a1916',
-                  secondary: '#f9f6ef',
-                },
-              },
+              success: { iconTheme: { primary: '#6965db', secondary: '#fff' } },
+              error: { iconTheme: { primary: '#c93a19', secondary: '#fff' } },
             }}
           />
         </ReactQueryProvider>

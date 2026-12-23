@@ -6,11 +6,20 @@ import { RoughCanvas } from 'roughjs/bin/canvas';
 import { Drawable } from 'roughjs/bin/core';
 import { RoughGenerator } from 'roughjs/bin/generator';
 import { SelectionManager } from './SelectionManager';
+import { pencil } from '@/data/fonts';
+import { inkOn, paperOn, type BoardTheme } from '@/stores/board_theme.store';
 import { getExistingShapes } from '@/api/canvas';
 import { Eraser } from './eraser';
+import { History } from './history';
+import { useToolStore } from '@/stores/tool.store';
+import type { Grid } from '@/stores/grid.store';
 import type { Shape, ShapeOptions } from '@repo/types';
 import { CanvasMessage } from '@/hooks/useSocket';
 import { getStroke } from 'perfect-freehand';
+
+/** Spacing of the isometric grid. */
+const ISO = 24;
+const ISO_COLUMN = ISO * Math.cos(Math.PI / 6);
 
 /**
  * Main drawing engine that handles shape creation, manipulation, and rendering
@@ -22,6 +31,7 @@ export class CanvasEngine {
   private rc: RoughCanvas;
   private generator: RoughGenerator;
   private sendMessage: (message: CanvasMessage) => void;
+  private post: (message: CanvasMessage) => void;
 
   // Current action state
   private action:
@@ -69,6 +79,16 @@ export class CanvasEngine {
   private fillColor: string = 'transparent';
   private strokeColor: string = 'white';
   private seed = 42;
+  private theme: BoardTheme = 'light';
+  private textFont = `46px ${pencil.style.fontFamily}`;
+
+  private isDestroyed = false;
+  private grid: Grid = 'none';
+  private history = new History();
+
+  // Corners of the polygon being drawn, and where the pointer is
+  private corners: [number, number][] = [];
+  private cornerAt: [number, number] | null = null;
 
   private roomId: string;
 
@@ -112,18 +132,28 @@ export class CanvasEngine {
     this.rc = rough.canvas(canvas);
     this.generator = rough.generator();
     this.roomId = roomId;
-    this.sendMessage = sendMessage;
+    // Everything this person changes goes out through here, so it can be undone.
+    this.post = sendMessage;
+    this.sendMessage = message => {
+      this.history.record(message);
+      sendMessage(message);
+    };
 
     this.selectionManager = new SelectionManager(
       this.canvas,
       this.context,
-      sendMessage,
+      this.sendMessage,
       roomId,
     );
 
     this.eraser = new Eraser(this.context, this.existingShapes);
 
-    this.init().then(() => this.initHandlers());
+    // The board may be closed again before its shapes arrive.
+    this.init().then(() => {
+      if (!this.isDestroyed) this.initHandlers();
+    });
+    // Text already on the board has to wait for its lettering.
+    document.fonts.load(this.textFont).then(() => this.clearCanvas());
   }
 
   /**
@@ -132,6 +162,7 @@ export class CanvasEngine {
   private async init() {
     const shapes: Shape[] = await getExistingShapes(this.roomId);
     this.existingShapes = Array.isArray(shapes) ? shapes : [];
+    this.existingShapes.forEach(shape => this.history.see(shape));
     this.clearCanvas();
   }
 
@@ -154,6 +185,7 @@ export class CanvasEngine {
    * Cleans up event listeners when the drawing engine is destroyed
    */
   destroy() {
+    this.isDestroyed = true;
     if (this.textInput) {
       this.textInput.remove();
     }
@@ -172,6 +204,28 @@ export class CanvasEngine {
    * Handles key down events for modifier keys
    */
   private keyDownHandler = (event: KeyboardEvent) => {
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      event.key.toLowerCase() === 'z' &&
+      !this.isTextInputActive
+    ) {
+      event.preventDefault();
+      if (event.shiftKey) this.redo();
+      else this.undo();
+      return;
+    }
+
+    if (this.corners.length && event.key === 'Enter') {
+      event.preventDefault();
+      this.finishPolygon();
+      return;
+    }
+    if (this.corners.length && event.key === 'Escape') {
+      this.corners = [];
+      this.clearCanvas();
+      return;
+    }
+
     // Space bar for panning (grab mode)
     if (event.code === 'Space' && !this.isTextInputActive && !this.isSpaceDown) {
       event.preventDefault();
@@ -259,7 +313,7 @@ export class CanvasEngine {
 
   /** Zoom toward/away from the center of the viewport */
   public zoomBy(factor: number) {
-    this.zoomAt(this.canvas.width / 2, this.canvas.height / 2, factor);
+    this.zoomAt(this.canvas.clientWidth / 2, this.canvas.clientHeight / 2, factor);
   }
 
   /** Reset pan and zoom to default */
@@ -269,6 +323,151 @@ export class CanvasEngine {
     this.panY = 0;
     this.selectionManager.setZoom(1);
     this.notifyViewportChange();
+    this.clearCanvas();
+  }
+
+  /** Matches the drawing to the size and sharpness of the screen. */
+  public resize() {
+    const dpr = window.devicePixelRatio || 1;
+    this.canvas.width = Math.round(this.canvas.offsetWidth * dpr);
+    this.canvas.height = Math.round(this.canvas.offsetHeight * dpr);
+    this.clearCanvas();
+  }
+
+  public setGrid(grid: Grid) {
+    this.grid = grid;
+    this.clearCanvas();
+  }
+
+  public undo() {
+    this.travel(this.history.undo());
+  }
+
+  public redo() {
+    this.travel(this.history.redo());
+  }
+
+  /** Puts one shape back to how it was, here and on everyone else's board. */
+  private travel(step: ReturnType<History['undo']>) {
+    if (!step) return;
+    const index = this.existingShapes.findIndex(shape => shape.id === step.id);
+    const room = this.roomId;
+    this.selectionManager.setSelectedShape(null);
+
+    if (!step.to) {
+      if (index === -1) return;
+      this.existingShapes.splice(index, 1);
+      this.history.forget(step.id);
+      this.post({ type: 'canvas:erase', room, shapeId: step.id });
+    } else {
+      // Changed by you, then erased by someone else: leave it erased.
+      if (step.from && index === -1) return;
+      const shape = structuredClone(step.to);
+      if (index === -1) this.existingShapes.push(shape);
+      else this.existingShapes[index] = shape;
+      this.history.see(shape);
+      this.post({
+        type: index === -1 ? 'canvas:draw' : 'canvas:update',
+        room,
+        data: shape,
+      });
+    }
+    this.clearCanvas();
+  }
+
+  /** On the isometric grid, corners land on the nearest crossing. */
+  private snap(point: { x: number; y: number }) {
+    const snaps = ['Rectangle', 'Diamond', 'Ellipse', 'Arrow', 'Line', 'Polygon'];
+    if (this.grid !== 'iso' || !snaps.includes(this.selectedTool)) return point;
+    const column = Math.round(point.x / ISO_COLUMN);
+    const shift = column % 2 ? ISO / 2 : 0;
+    return {
+      x: column * ISO_COLUMN,
+      y: Math.round((point.y - shift) / ISO) * ISO + shift,
+    };
+  }
+
+  private drawIsoGrid() {
+    const from = this.screenToWorld(0, 0);
+    const to = this.screenToWorld(this.canvas.clientWidth, this.canvas.clientHeight);
+    // Upright lines, and the two slopes, all passing through the points shapes snap to.
+    this.context.strokeStyle = this.theme === 'light' ? '#eceaf6' : '#262830';
+    this.context.lineWidth = 1 / this.zoom;
+    this.context.beginPath();
+    for (let c = Math.floor(from.x / ISO_COLUMN); c * ISO_COLUMN <= to.x; c++) {
+      this.context.moveTo(c * ISO_COLUMN, from.y);
+      this.context.lineTo(c * ISO_COLUMN, to.y);
+    }
+    const slope = ISO / 2 / ISO_COLUMN;
+    for (const way of [slope, -slope]) {
+      const starts = [from.y - way * from.x, to.y - way * from.x, from.y - way * to.x, to.y - way * to.x];
+      for (let y = Math.floor(Math.min(...starts) / ISO) * ISO; y <= Math.max(...starts); y += ISO) {
+        this.context.moveTo(from.x, y + way * from.x);
+        this.context.lineTo(to.x, y + way * to.x);
+      }
+    }
+    this.context.stroke();
+  }
+
+  /** Each press adds a corner. Pressing the first corner again closes it. */
+  private addCorner(x: number, y: number) {
+    const near = (point?: [number, number]) =>
+      Boolean(point) &&
+      Math.hypot(point![0] - x, point![1] - y) <= 10 / this.zoom;
+
+    if (
+      this.corners.length > 2 &&
+      (near(this.corners[0]) || near(this.corners[this.corners.length - 1]))
+    ) {
+      this.finishPolygon();
+      return;
+    }
+    if (!near(this.corners[this.corners.length - 1])) this.corners.push([x, y]);
+    this.cornerAt = [x, y];
+    this.clearCanvas();
+  }
+
+  private finishPolygon() {
+    const corners = this.corners;
+    this.corners = [];
+    if (corners.length > 2) {
+      const xs = corners.map(corner => corner[0]);
+      const ys = corners.map(corner => corner[1]);
+      const shape: Shape = {
+        id: cuid(),
+        type: 'Polygon',
+        x1: Math.min(...xs),
+        y1: Math.min(...ys),
+        x2: Math.max(...xs),
+        y2: Math.max(...ys),
+        rotation: 0,
+        paths: corners,
+        options: this.getShapeOptions(),
+      };
+      this.existingShapes.push(shape);
+      this.sendMessage({ type: 'canvas:draw', room: this.roomId, data: shape });
+      useToolStore.getState().finishShape();
+    }
+    this.clearCanvas();
+  }
+
+  /** The open outline, with a ring on the corner that closes it. */
+  private drawOpenPolygon() {
+    const points = this.cornerAt ? [...this.corners, this.cornerAt] : this.corners;
+    this.rc.linearPath(points, {
+      ...this.convertToRoughOptions(this.getShapeOptions()),
+      fill: undefined,
+    });
+    this.context.beginPath();
+    this.context.arc(...this.corners[0], 7 / this.zoom, 0, Math.PI * 2);
+    this.context.strokeStyle = '#625ee0';
+    this.context.lineWidth = 1.5 / this.zoom;
+    this.context.stroke();
+  }
+
+  /** White or dark board: plain ink changes with it, colours stay. */
+  public setBoardTheme(theme: BoardTheme) {
+    this.theme = theme;
     this.clearCanvas();
   }
 
@@ -326,12 +525,14 @@ export class CanvasEngine {
     // regardless of zoom level (Excalidraw-style constant visual stroke).
     return {
       roughness: this.roughnessLevels[options.roughness],
-      stroke: options.strokeColor,
+      stroke: inkOn(this.theme, options.strokeColor),
       strokeWidth: this.strokeWidths[options.strokeWidth] / this.zoom,
-      fill: options.fillColor,
+      fill: paperOn(this.theme, options.fillColor),
       fillStyle: options.fillStyle,
       strokeLineDash: this.strokeStyles[options.strokeStyle].map(v => v / this.zoom),
       seed: options.seed,
+      // Drawn once when dashed: a second pass would fill the gaps.
+      disableMultiStroke: options.strokeStyle !== 'solid',
     };
   }
 
@@ -352,9 +553,22 @@ export class CanvasEngine {
       return;
     }
 
-    const { x: worldX, y: worldY } = this.screenToWorld(screenX, screenY);
+    // A press while writing just finishes the text.
+    if (this.textInput) {
+      this.finishTextInput(this.textInput);
+      return;
+    }
+
+    const { x: worldX, y: worldY } = this.snap(
+      this.screenToWorld(screenX, screenY),
+    );
     this.x1 = worldX;
     this.y1 = worldY;
+
+    if (this.selectedTool === 'Polygon') {
+      this.addCorner(worldX, worldY);
+      return;
+    }
 
     if (this.selectedTool === 'Text') {
       this.startTextInput(event.clientX, event.clientY);
@@ -469,15 +683,25 @@ export class CanvasEngine {
       return;
     }
 
-    const { x: worldX, y: worldY } = this.screenToWorld(screenX, screenY);
+    const { x: worldX, y: worldY } = this.snap(
+      this.screenToWorld(screenX, screenY),
+    );
+
+    if (this.selectedTool === 'Polygon') {
+      if (this.corners.length) {
+        this.cornerAt = [worldX, worldY];
+        this.clearCanvas();
+      }
+      return;
+    }
 
     // Only handle eraser if the pointer is actually over the canvas
     if (this.selectedTool === 'Eraser') {
       const isOverCanvas =
         screenX >= 0 &&
-        screenX <= this.canvas.width &&
+        screenX <= this.canvas.clientWidth &&
         screenY >= 0 &&
-        screenY <= this.canvas.height;
+        screenY <= this.canvas.clientHeight;
 
       if (isOverCanvas) {
         if (this.isErasing) {
@@ -588,7 +812,9 @@ export class CanvasEngine {
       const rect = this.canvas.getBoundingClientRect();
       const screenX = event.clientX - rect.left;
       const screenY = event.clientY - rect.top;
-      const { x: worldX, y: worldY } = this.screenToWorld(screenX, screenY);
+      const { x: worldX, y: worldY } = this.snap(
+        this.screenToWorld(screenX, screenY),
+      );
       this.x2 = worldX;
       this.y2 = worldY;
       this.drawShape();
@@ -671,6 +897,7 @@ export class CanvasEngine {
           data: newShape,
         });
 
+        useToolStore.getState().finishShape();
         this.clearCanvas();
       }
     }
@@ -683,7 +910,7 @@ export class CanvasEngine {
     this.existingShapes.forEach(shape => {
       if (shape.type === 'Freehand' && shape.paths) {
         this.context.save();
-        this.context.fillStyle = shape.options.strokeColor;
+        this.context.fillStyle = inkOn(this.theme, shape.options.strokeColor);
         this.context.beginPath();
 
         const stroke = getStroke(shape.paths, {
@@ -732,16 +959,11 @@ export class CanvasEngine {
         this.context.restore();
       } else if (shape.type === 'Text' && shape.text) {
         this.context.save();
-        this.context.font = '32px Comic Sans MS, cursive';
-        this.context.fillStyle = shape.options.strokeColor;
+        this.context.font = this.textFont;
+        this.context.fillStyle = inkOn(this.theme, shape.options.strokeColor);
         this.context.textBaseline = 'top';
         this.context.textAlign = 'left';
 
-        // Add subtle shadow for better visibility
-        this.context.shadowColor = 'rgba(0, 0, 0, 0.2)';
-        this.context.shadowBlur = 2;
-        this.context.shadowOffsetX = 1;
-        this.context.shadowOffsetY = 1;
         this.context.fillText(shape.text, shape.x1, shape.y1);
 
         this.context.restore();
@@ -814,6 +1036,8 @@ export class CanvasEngine {
         ];
         return this.generator.polygon(points, options);
       }
+      case 'Polygon':
+        return this.generator.polygon(shape.paths ?? [], options);
       case 'Ellipse': {
         const centerX = (shape.x1 + shape.x2) / 2;
         const centerY = (shape.y1 + shape.y2) / 2;
@@ -870,6 +1094,9 @@ export class CanvasEngine {
    * Clears the canvas and redraws all shapes and selection outlines
    */
   public clearCanvas() {
+    if (this.isDestroyed) return;
+    const dpr = window.devicePixelRatio || 1;
+    this.context.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.context.save();
 
@@ -877,7 +1104,9 @@ export class CanvasEngine {
     this.context.translate(this.panX, this.panY);
     this.context.scale(this.zoom, this.zoom);
 
+    if (this.grid === 'iso') this.drawIsoGrid();
     this.drawAllShapes();
+    if (this.corners.length) this.drawOpenPolygon();
 
     // Draw selection outline for selected shape
     const selectedShape = this.selectionManager.getSelectedShape();
@@ -901,6 +1130,7 @@ export class CanvasEngine {
    */
   public setSelectedTool(tool: Tool) {
     this.selectedTool = tool;
+    this.corners = [];
 
     // When switching to Selection tool, maintain current selection
     // When switching to other tools, clear selection
@@ -1103,7 +1333,7 @@ export class CanvasEngine {
    */
   private drawEraserCursor(x: number, y: number): void {
     this.context.save();
-    this.context.strokeStyle = 'white';
+    this.context.strokeStyle = inkOn(this.theme, 'white');
     this.context.lineWidth = 1;
     // this.context.setLineDash([3, 3]); // Make the cursor more visible
     this.context.beginPath();
@@ -1124,6 +1354,7 @@ export class CanvasEngine {
 
   // handle OnMessageEvent of WebSocket
   public onDrawMessage(data: Shape) {
+    this.history.see(data);
     this.existingShapes.push(data);
     this.clearCanvas();
   }
@@ -1132,13 +1363,14 @@ export class CanvasEngine {
     const index = this.existingShapes.findIndex(shape => shape.id === data.id);
     if (index !== -1) {
       this.existingShapes[index] = { ...this.existingShapes[index], ...data };
+      this.history.see(this.existingShapes[index]);
       this.clearCanvas();
     }
   }
 
   public onEraseMessage(shapeId: string): void {
     const index = this.existingShapes.findIndex(shape => shape.id === shapeId);
-    console.log('erase');
+    this.history.forget(shapeId);
     if (index !== -1) {
       this.existingShapes.splice(index, 1);
       this.clearCanvas();
@@ -1146,8 +1378,9 @@ export class CanvasEngine {
   }
 
   public OnClearMessage() {
-    console.log('clearCanvas');
     this.existingShapes = [];
+    this.history.reset();
+    this.selectionManager.setSelectedShape(null);
     this.clearCanvas();
   }
 
@@ -1172,7 +1405,7 @@ export class CanvasEngine {
     // Apply viewport transform so in-progress freehand renders in world space
     this.context.translate(this.panX, this.panY);
     this.context.scale(this.zoom, this.zoom);
-    this.context.fillStyle = this.strokeColor;
+    this.context.fillStyle = inkOn(this.theme, this.strokeColor);
     this.context.beginPath();
 
     for (let i = 0; i < stroke.length; i++) {
@@ -1190,8 +1423,7 @@ export class CanvasEngine {
   }
 
   public cleanCanvas() {
-    this.existingShapes = [];
-    this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.OnClearMessage();
   }
 
   private cleanupTextInput() {
@@ -1218,23 +1450,18 @@ export class CanvasEngine {
     // First, ensure any existing text input is properly cleaned up
     this.cleanupTextInput();
 
-    // const rect =
-    this.canvas.getBoundingClientRect();
-    // const canvasX = x - rect.left;
-    // const canvasY = y - rect.top;
-
     // Create new text input
     const textInput = document.createElement('input');
     textInput.type = 'text';
     textInput.style.position = 'absolute';
     textInput.style.left = `${x}px`;
     textInput.style.top = `${y}px`;
-    textInput.style.fontFamily = 'Comic Sans MS, cursive';
-    textInput.style.fontSize = '32px';
+    textInput.style.fontFamily = pencil.style.fontFamily;
+    textInput.style.fontSize = `${46 * this.zoom}px`;
     textInput.style.background = 'transparent';
     textInput.style.border = 'none';
     textInput.style.outline = 'none';
-    textInput.style.color = this.strokeColor;
+    textInput.style.color = inkOn(this.theme, this.strokeColor);
     textInput.style.padding = '4px 4px';
     textInput.style.margin = '0';
     textInput.style.width = 'auto';
@@ -1297,13 +1524,12 @@ export class CanvasEngine {
       const screenY = rect.top - canvasRect.top;
       const { x: worldX, y: worldY } = this.screenToWorld(screenX, screenY);
 
-      // Measure text width in world units (context is not scaled here so divide by zoom)
       this.context.save();
-      this.context.font = '32px Comic Sans MS, cursive';
-      const textWidth = this.context.measureText(text).width / this.zoom;
+      this.context.font = this.textFont;
+      const textWidth = this.context.measureText(text).width;
       this.context.restore();
 
-      const textHeight = 40 / this.zoom;
+      const textHeight = 40;
 
       const newShape: Shape = {
         id: cuid(),
@@ -1325,6 +1551,7 @@ export class CanvasEngine {
     }
 
     this.cleanupTextInput();
+    useToolStore.getState().finishShape();
     this.clearCanvas();
   }
 }

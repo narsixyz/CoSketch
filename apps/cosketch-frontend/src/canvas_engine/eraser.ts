@@ -82,6 +82,8 @@ export class Eraser {
     }
 
     this.context.save();
+    // The test below works in plain units, whatever the screen's density.
+    this.context.setTransform(1, 0, 0, 1, 0, 0);
 
     // Configure the context for stroke detection
     this.context.lineWidth = Math.max(this.eraserSize, 10); // Minimum stroke width for easier erasing
@@ -96,6 +98,10 @@ export class Eraser {
         break;
       case 'Diamond':
         this.drawDiamondPath(shape);
+        break;
+      case 'Polygon':
+        shape.paths?.forEach(([px, py]) => this.context.lineTo(px, py));
+        this.context.closePath();
         break;
       case 'Ellipse':
         this.drawEllipsePath(shape);

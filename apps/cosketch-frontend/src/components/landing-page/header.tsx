@@ -1,30 +1,45 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import Logo from './logo';
-import Navbar from './navbar';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import siteMetadata from '@/lib/siteMetadata';
+import Scribble from '@/components/ui/scribble';
+import Wordmark from './wordmark';
 
+/** Full width at the top of the page, then a smaller floating bar once you scroll. */
 const Header = () => {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 60);
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    // Shrinks a little later than it grows back, so it can't flicker at the edge.
+    const update = () => setScrolled(was => window.scrollY > (was ? 12 : 40));
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
   }, []);
 
   return (
-    <header
-      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
-        scrolled
-          ? 'border-b border-[#e8e2d4] bg-[#f9f6ef]/95 shadow-sm backdrop-blur-md'
-          : 'bg-transparent'
-      }`}
-    >
-      <section className='mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 sm:py-4'>
-        <Logo />
-        <Navbar />
-      </section>
+    <header className='lp-header' data-scrolled={scrolled || undefined}>
+      <div className='lp-bar'>
+        <Wordmark />
+        <nav aria-label='Main'>
+          <a className='ui-link lp-bar-extra' href='#try'>
+            Try it
+            <Scribble />
+          </a>
+          <a className='ui-link lp-bar-extra' href={siteMetadata.github} target='_blank' rel='noopener noreferrer'>
+            GitHub
+            <Scribble />
+          </a>
+          <Link className='ui-link' href='/signin'>
+            Sign in
+            <Scribble />
+          </Link>
+          <Link className='ui-button' data-small='' href='/dashboard'>
+            Start a board
+          </Link>
+        </nav>
+      </div>
     </header>
   );
 };

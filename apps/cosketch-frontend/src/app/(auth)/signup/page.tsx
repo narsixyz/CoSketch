@@ -3,9 +3,9 @@ import getPageMetadata from '@/lib/getPageMetadata';
 import React from 'react';
 
 export const metadata = getPageMetadata({
-  title: 'Sign Up',
-  description:
-    'Create a new account on CoScribe and start collaborating in real-time.',
+  title: 'Sign up',
+  description: 'Make a CoSketch account, start a board and draw on it with other people.',
+  path: 'signup',
 });
 
 const SignUpPage = () => {

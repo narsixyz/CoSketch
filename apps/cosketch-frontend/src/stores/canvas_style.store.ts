@@ -23,15 +23,15 @@ interface CanvasStyleStore {
 
 export const useCanvasStyleStore = create<CanvasStyleStore>()(
   subscribeWithSelector(set => ({
-    strokeColor: 'white',
+    strokeColor: '#000000',
     setStrokeColor: color => set({ strokeColor: color }),
     backgroundColor: 'transparent',
     setBackgroundColor: color => set({ backgroundColor: color }),
-    strokeWidth: 'thin',
+    strokeWidth: 'medium',
     setStrokeWidth: w => set({ strokeWidth: w }),
     strokeStyle: 'solid',
     setStrokeStyle: style => set({ strokeStyle: style }),
-    roughness: 'none',
+    roughness: 'normal',
     setRoughness: r => set({ roughness: r }),
     fillStyle: 'hachure',
     setFillStyle: style => set({ fillStyle: style }),

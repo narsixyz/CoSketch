@@ -9,11 +9,11 @@ if (!envSiteUrl) {
 const SITE_URL = envSiteUrl.replace(/\/$/, '');
 
 const siteMetadata = {
-  title: 'COSKETCH',
+  title: 'CoSketch',
   description:
     'A real-time collaborative sketching tool for teams to brainstorm, draw, and create together.',
 
-  header: 'COSKETCH',
+  header: 'CoSketch',
 
   slogan: `Sketch Together, Think Better`,
 
@@ -27,9 +27,11 @@ const siteMetadata = {
   socialBanner: `${SITE_URL}/images/social-banner.webp`,
 
   // social links
-  github: 'https://github.com/narsibhati-dev/cosketch',
-  linkedIn: 'https://www.linkedin.com/in/narsibhati/',
-  twitter: 'https://x.com/narsihq',
+  github: 'https://github.com/narsixyz/CoSketch',
+  linkedIn: 'https://www.linkedin.com/in/narsixyz',
+  twitter: 'https://x.com/narsixyz',
+
+  demoVideo: 'https://www.youtube.com/watch?v=m_uOsRsr8bw',
 
   // contacts
   email: 'narsibhati2000@gmail.com',

@@ -203,10 +203,9 @@ export const useSocket = ({
       if (activeConnections <= 0) {
         activeConnections = 0;
 
+        // Closing is enough. 'room:leave' would also make the server delete
+        // everything this person has drawn on the board.
         if (globalSocket && globalSocket.readyState === WebSocket.OPEN) {
-          globalSocket.send(
-            JSON.stringify({ type: 'room:leave', room: roomId }),
-          );
           globalSocket.close();
           globalSocket = null;
           activeRoomId = null;

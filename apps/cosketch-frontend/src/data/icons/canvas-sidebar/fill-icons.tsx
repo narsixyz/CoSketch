@@ -9,7 +9,7 @@ export const HachureSquareIcon = () => (
     strokeLinecap='round'
     strokeLinejoin='round'
     strokeWidth='1.25'
-    className='h-6 w-6 text-white'
+    className='h-6 w-6'
   >
     <path d='M5.879 2.625h8.242a3.254 3.254 0 0 1 3.254 3.254v8.242a3.254 3.254 0 0 1-3.254 3.254H5.88a3.254 3.254 0 0 1-3.254-3.254V5.88a3.254 3.254 0 0 1 3.254-3.254Z' />
     <mask
@@ -51,7 +51,7 @@ export const CrossHatchSquareIcon = () => (
     strokeLinecap='round'
     strokeLinejoin='round'
     strokeWidth='1.25'
-    className='h-6 w-6 text-white'
+    className='h-6 w-6'
   >
     <g clipPath='url(#clipPathSquare)'>
       <path d='M5.879 2.625h8.242a3.254 3.254 0 0 1 3.254 3.254v8.242a3.254 3.254 0 0 1-3.254 3.254H5.88a3.254 3.254 0 0 1-3.254-3.254V5.88a3.254 3.254 0 0 1 3.254-3.254Z' />
@@ -98,7 +98,7 @@ export const SquareIcon = () => {
       stroke='currentColor'
       strokeLinecap='round'
       strokeLinejoin='round'
-      className='h-6 w-6 text-white'
+      className='h-6 w-6'
     >
       <g clipPath='url(#a)'>
         <path

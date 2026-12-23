@@ -2,7 +2,12 @@
 
 import { Tool } from '@/type/tool';
 import clsx from 'clsx';
-import React from 'react';
+import { useCallback, useRef, useState } from 'react';
+import type { CanvasMessage } from '@/hooks/useSocket';
+import useDismiss from '@/hooks/useDismiss';
+import ClearButton from '../toolbar/clear-button';
+import LockButton from '../toolbar/lock-button';
+import { SlidersHorizontal } from 'lucide-react';
 import {
   HachureSquareIcon,
   SquareIcon,
@@ -26,97 +31,81 @@ import { useCanvasStyleStore } from '@/stores/canvas_style.store';
 import { useIsShapeSelectedStore } from '@/stores/shape_selected.store';
 
 interface SidebarProps {
+  roomId: string;
+  sendMessage: (message: CanvasMessage) => void;
   selectedTool: Tool;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ selectedTool }) => {
-  const {
-    strokeColor,
-    setStrokeColor,
-    backgroundColor,
-    setBackgroundColor,
-    strokeWidth,
-    setStrokeWidth,
-    strokeStyle,
-    setStrokeStyle,
-    roughness,
-    setRoughness,
-    fillStyle,
-    setFillStyle,
-  } = useCanvasStyleStore();
-
+/**
+ * How the next thing drawn will look. On a phone the panel would cover the
+ * board, so it opens from a button, beside the two that have no room below.
+ */
+const Sidebar = ({ roomId, sendMessage, selectedTool }: SidebarProps) => {
+  const style = useCanvasStyleStore();
   const { isShapeSelected } = useIsShapeSelectedStore();
+  const [isOpen, setIsOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useDismiss(ref, isOpen, useCallback(() => setIsOpen(false), []));
+
+  const isHidden = !isShapeSelected && (selectedTool === 'Eraser' || selectedTool === 'Selection');
 
   return (
-    <section
-      onMouseUp={event => event.stopPropagation()}
-      className={clsx(
-        'scrollbar-hide canvas-panel absolute left-3 top-[68px] z-20 flex h-auto max-h-[calc(100svh-148px)] flex-col space-y-3.5 overflow-y-auto overflow-x-hidden rounded-xl px-3.5 py-4 md:top-20 lg:left-5',
-        !isShapeSelected &&
-          (selectedTool === 'Eraser' || selectedTool === 'Selection')
-          ? 'hidden'
-          : '',
-      )}
-    >
-      {/* Stroke Settings */}
-      <div>
-        <ColorPalette
-          selectedColor={strokeColor}
-          setColor={setStrokeColor}
-          type='Stroke'
-        />
-
-        <ColorPalette
-          selectedColor={backgroundColor}
-          setColor={setBackgroundColor}
-          type='Background'
-        />
-
+    <div ref={ref}>
+      <div className='canvas-row lg:hidden'>
+        <button className={clsx('canvas-panel canvas-btn canvas-single gap-2 px-3.5', isHidden && 'invisible')} aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
+          <SlidersHorizontal size={17} />
+          Style
+        </button>
+        <div className='canvas-panel flex p-1'>
+          <LockButton />
+          <ClearButton roomId={roomId} sendMessage={sendMessage} />
+        </div>
+      </div>
+      <section className={clsx('canvas-panel canvas-style scrollbar-hide', isHidden ? 'hidden' : isOpen ? 'grid' : 'hidden lg:grid')} aria-label='Style'>
+        <ColorPalette title='Line colour' type='Stroke' selectedColor={style.strokeColor} setColor={style.setStrokeColor} />
+        <ColorPalette title='Fill colour' type='Background' selectedColor={style.backgroundColor} setColor={style.setBackgroundColor} />
         <IconSelector
           title='Fill'
           icons={[
-            { Icon: HachureSquareIcon, key: 'hachure' },
-            { Icon: CrossHatchSquareIcon, key: 'cross-hatch' },
-            { Icon: SquareIcon, key: 'solid' },
+            { Icon: HachureSquareIcon, key: 'hachure', label: 'Lines' },
+            { Icon: CrossHatchSquareIcon, key: 'cross-hatch', label: 'Crossed' },
+            { Icon: SquareIcon, key: 'solid', label: 'Solid' },
           ]}
-          selectedIcon={fillStyle}
-          setSelectedIcon={setFillStyle}
+          selectedIcon={style.fillStyle}
+          setSelectedIcon={style.setFillStyle}
         />
-
         <IconSelector
-          title='Stroke Width'
+          title='Line width'
           icons={[
-            { Icon: HorizontalLineIcon, key: 'thin' },
-            { Icon: BoldHorizontalLineIcon, key: 'medium' },
-            { Icon: ThickHorizontalLineIcon, key: 'thick' },
+            { Icon: HorizontalLineIcon, key: 'thin', label: 'Thin' },
+            { Icon: BoldHorizontalLineIcon, key: 'medium', label: 'Medium' },
+            { Icon: ThickHorizontalLineIcon, key: 'thick', label: 'Thick' },
           ]}
-          selectedIcon={strokeWidth}
-          setSelectedIcon={setStrokeWidth}
+          selectedIcon={style.strokeWidth}
+          setSelectedIcon={style.setStrokeWidth}
         />
-
         <IconSelector
-          title='Stroke Style'
+          title='Line style'
           icons={[
-            { Icon: ThinHorizontalLineIcon, key: 'solid' },
-            { Icon: DashedLineIcon, key: 'dashed' },
-            { Icon: DottedLineIcon, key: 'dotted' },
+            { Icon: ThinHorizontalLineIcon, key: 'solid', label: 'Solid' },
+            { Icon: DashedLineIcon, key: 'dashed', label: 'Dashed' },
+            { Icon: DottedLineIcon, key: 'dotted', label: 'Dotted' },
           ]}
-          selectedIcon={strokeStyle}
-          setSelectedIcon={setStrokeStyle}
+          selectedIcon={style.strokeStyle}
+          setSelectedIcon={style.setStrokeStyle}
         />
-
         <IconSelector
-          title='Roughness'
+          title='Sloppiness'
           icons={[
-            { Icon: SquiggleLineIcon, key: 'none' },
-            { Icon: ComplexSquiggleIcon, key: 'normal' },
-            { Icon: SketchyLineIcon, key: 'high' },
+            { Icon: SquiggleLineIcon, key: 'none', label: 'Straight' },
+            { Icon: ComplexSquiggleIcon, key: 'normal', label: 'Loose' },
+            { Icon: SketchyLineIcon, key: 'high', label: 'Messy' },
           ]}
-          selectedIcon={roughness}
-          setSelectedIcon={setRoughness}
+          selectedIcon={style.roughness}
+          setSelectedIcon={style.setRoughness}
         />
-      </div>
-    </section>
+      </section>
+    </div>
   );
 };
 

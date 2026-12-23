@@ -1,57 +1,31 @@
 'use client';
 
-import { verifyUserInRoom } from '@/api/room';
-import Spinner from '@/components/spinner';
-import { useMutation } from '@tanstack/react-query';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import React, { useEffect, useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { verifyUserInRoom } from '@/api/room';
+import Loading from '@/components/ui/loading';
 
-interface ProtectCanvasRouteProps {
-  children: React.ReactNode;
-  roomId: string;
-}
-
-const ProtectCanvasRoute = ({ children, roomId }: ProtectCanvasRouteProps) => {
+const ProtectCanvasRoute = ({ children, roomId }: { children: ReactNode; roomId: string }) => {
   const router = useRouter();
-  const [isLoading, setIsLoading] = useState(true);
+  const [allowed, setAllowed] = useState(false);
 
-  const verifyUserInRoomMutation = useMutation({
+  const { mutate } = useMutation({
     mutationFn: verifyUserInRoom,
-    onSuccess: data => {
-      toast.success(data.message || 'Authentication successful');
-      setIsLoading(false);
-    },
+    onSuccess: () => setAllowed(true),
     onError: (err: Error) => {
-      toast.error(err.message || 'Unauthorized access');
+      toast.error(err.message || 'This board could not be opened');
       router.replace('/dashboard');
     },
   });
 
   useEffect(() => {
-    const storedToken = localStorage.getItem('token');
+    if (localStorage.getItem('token')) mutate(roomId);
+    else router.replace('/signin');
+  }, [mutate, roomId, router]);
 
-    if (!storedToken) {
-      router.replace('/signin');
-    } else {
-      verifyUserInRoomMutation.mutate(roomId);
-    }
-
-    return () => setIsLoading(false);
-  }, []);
-
-  if (isLoading || verifyUserInRoomMutation.isPending) {
-    return (
-      <div className='flex h-screen flex-col items-center justify-center bg-[#141410]'>
-        <Spinner size={48} light />
-        <p className='mt-5 text-sm text-white/40'>
-          Preparing your canvas&hellip;
-        </p>
-      </div>
-    );
-  }
-
-  return <>{children}</>;
+  return allowed ? children : <Loading label='Opening the board' />;
 };
 
 export default ProtectCanvasRoute;

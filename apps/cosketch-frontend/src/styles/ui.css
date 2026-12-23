@@ -1,0 +1,613 @@
+/*
+ * What every screen shares: the ink and paper colours, buttons, links, fields
+ * and dialogs. Colours are variables, so a dark board can turn them all over.
+ */
+:root {
+  --ink: #17233f;
+  --soft: #4a5a7d;
+  --rule: rgb(23 35 63 / 0.16);
+  --tint: rgb(255 255 255 / 0.7);
+  --red: #e8502c;
+  /* Excalidraw's lighter violet, always under dark ink. The accent is for lines. */
+  --primary: #a8a5ff;
+  --on-primary: #17233f;
+  --accent: #6965db;
+  --sheet: #f5f5ff;
+  --paper: #fff;
+  --hover: #ebeafd;
+  --danger: #c93a19;
+}
+
+[data-board='dark'] {
+  --ink: #f0f3fa;
+  --soft: #aab3c5;
+  --rule: rgb(255 255 255 / 0.15);
+  --accent: #a8a5ff;
+  --paper: #25272e;
+  --hover: #343741;
+  --danger: #ff8a6c;
+}
+
+body {
+  background: var(--sheet);
+  color: var(--ink);
+  font-family: var(--font-host), sans-serif;
+}
+
+/* A scribble draws itself under the word. */
+.ui-link {
+  position: relative;
+  padding: 8px 0;
+}
+
+.ui-scribble {
+  position: absolute;
+  bottom: -0.1em;
+  left: 50%;
+  width: max(100% + 0.2em, 1.6em);
+  height: 0.7em;
+  overflow: visible;
+  pointer-events: none;
+  translate: -50% 0;
+}
+
+.ui-scribble path {
+  fill: none;
+  stroke: var(--red);
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  transition: stroke-dashoffset 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+  vector-effect: non-scaling-stroke;
+}
+
+.ui-link:focus-visible .ui-scribble path {
+  stroke-dashoffset: 0;
+  transition-duration: 0.5s;
+}
+
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  padding: 0 28px;
+  border-radius: 999px;
+  background: var(--primary);
+  /* A lit top edge, a darker lower edge, and a short shadow under it. */
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    inset 0 -2px 0 rgb(70 64 170 / 0.3),
+    0 2px 5px rgb(60 56 150 / 0.24);
+  color: var(--on-primary);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition:
+    background-color 0.15s ease-out,
+    scale 0.15s ease-out;
+}
+
+.ui-button[data-quiet] {
+  background: var(--paper);
+  box-shadow:
+    inset 0 0 0 1px var(--rule),
+    inset 0 -2px 0 rgb(23 35 63 / 0.1),
+    0 2px 5px rgb(23 35 63 / 0.14);
+  color: var(--ink);
+}
+
+.ui-button[data-small] {
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 16px;
+}
+
+.ui-button:active {
+  scale: 0.97;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ui-button:hover {
+    background: #9894fa;
+  }
+
+  .ui-button[data-quiet]:hover {
+    background: var(--hover);
+  }
+
+  .ui-link:hover .ui-scribble path {
+    stroke-dashoffset: 0;
+    transition-duration: 0.5s;
+  }
+}
+
+.ui-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.ui-button[data-danger] {
+  background: #c93a19;
+  color: #fff;
+}
+
+.ui-title {
+  font-family: var(--font-marker), cursive;
+  font-size: clamp(3rem, 2.3rem + 2.6vw, 4.6rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 0.92;
+  text-wrap: balance;
+}
+
+.ui-frame {
+  width: min(1160px, 100% - 40px);
+  margin-inline: auto;
+}
+
+:is(.ui-frame, .ui-auth, .ui-dialog, .canvas-panel, .ui-center) :is(a, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── Fields ── */
+.ui-form {
+  display: grid;
+  gap: 20px;
+}
+
+.ui-field label {
+  display: block;
+  margin-bottom: 7px;
+  font-weight: 500;
+}
+
+.ui-field > div {
+  position: relative;
+}
+
+.ui-field input {
+  width: 100%;
+  height: 52px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  color: var(--ink);
+  font-size: 16px;
+  outline: none;
+}
+
+.ui-field input::placeholder {
+  color: color-mix(in srgb, var(--soft) 80%, transparent);
+}
+
+.ui-field input:focus {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.ui-field input[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+
+.ui-field > div:has(button) input {
+  padding-right: 54px;
+}
+
+.ui-field > div button {
+  position: absolute;
+  inset: 4px 4px 4px auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border-radius: 10px;
+  color: var(--soft);
+}
+
+.ui-field p {
+  margin-top: 7px;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.ui-field p[role='alert'] {
+  color: var(--danger);
+}
+
+/* ── Dialogs ── */
+.ui-dialog {
+  width: min(440px, 100% - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 28px;
+  border-radius: 24px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  color: var(--ink);
+  font-size: 16px;
+  text-align: left;
+}
+
+.ui-dialog::backdrop {
+  background: rgb(23 35 63 / 0.45);
+}
+
+.ui-dialog h2 {
+  font-family: var(--font-marker), cursive;
+  font-size: 44px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+}
+
+.ui-dialog > p {
+  margin: 12px 0 0;
+  color: var(--soft);
+  line-height: 1.5;
+}
+
+.ui-dialog form {
+  margin-top: 22px;
+}
+
+.ui-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.ui-dialog[open] {
+  animation: ui-dialog-in 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes ui-dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+/* ── Loading, and pages with one thing to say ── */
+.ui-center {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 100svh;
+  padding: 32px 20px;
+  text-align: center;
+}
+
+.ui-loading svg:last-of-type {
+  width: 120px;
+  height: 36px;
+  margin-top: 26px;
+  overflow: visible;
+}
+
+.ui-loading path[pathLength] {
+  fill: none;
+  stroke: var(--accent);
+  stroke-dasharray: 1 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+  animation: ui-scribble 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  vector-effect: non-scaling-stroke;
+}
+
+.ui-loading p {
+  margin-top: 14px;
+  color: var(--soft);
+}
+
+@keyframes ui-scribble {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  55%,
+  65% {
+    stroke-dashoffset: 0;
+  }
+
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+
+.ui-lost canvas {
+  width: min(620px, 100vw - 40px);
+  margin: 44px 0 28px;
+}
+
+.ui-lost p {
+  margin: 16px 0 0;
+  color: var(--soft);
+  font-size: 18px;
+}
+
+/* ── Sign in and sign up ── */
+.ui-auth {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  min-height: 100svh;
+  padding: 16px;
+}
+
+.ui-auth-side {
+  display: flex;
+  flex-direction: column;
+  padding: 16px clamp(8px, 3vw, 40px) 32px;
+}
+
+.ui-auth-form {
+  width: min(400px, 100%);
+  margin: auto;
+  padding: 40px 0;
+}
+
+.ui-auth-form > p {
+  margin: 14px 0 30px;
+  color: var(--soft);
+  font-size: 17px;
+}
+
+.ui-auth-form .ui-button {
+  width: 100%;
+}
+
+.ui-auth-form > p:last-child {
+  margin: 26px 0 0;
+  font-size: 16px;
+  text-align: center;
+}
+
+.ui-auth-form .ui-link {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ui-auth aside {
+  display: grid;
+  align-content: center;
+  padding: clamp(20px, 4vw, 64px);
+  border-radius: 28px;
+  background: var(--primary);
+}
+
+.ui-auth aside[data-board-paper] {
+  background: #fff;
+}
+
+.ui-auth aside canvas {
+  display: block;
+  width: 100%;
+  max-width: calc(100svh - 120px);
+  margin-inline: auto;
+}
+
+/* ── Dashboard ── */
+.ui-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 84px;
+}
+
+.ui-top .ui-link {
+  font-weight: 500;
+}
+
+.ui-greeting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+  padding: clamp(28px, 5vw, 64px) 0 clamp(32px, 4vw, 52px);
+}
+
+.ui-greeting p {
+  margin-top: 14px;
+  color: var(--soft);
+  font-size: 18px;
+}
+
+.ui-greeting > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ui-rooms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 44px 28px;
+  padding-bottom: 96px;
+}
+
+.ui-preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  border-radius: 20px;
+  background: #fff;
+  overflow: hidden;
+  transition: box-shadow 0.15s ease-out;
+}
+
+.ui-preview canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ui-preview span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #8a97b3;
+  font-family: var(--font-pencil), cursive;
+  font-size: 32px;
+}
+
+.ui-room-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.ui-room-foot > div:first-child {
+  min-width: 0;
+}
+
+.ui-room-foot h2 {
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-room-foot p {
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-room-foot > div:last-child {
+  display: flex;
+  flex: none;
+}
+
+.ui-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -6px;
+  border-radius: 999px;
+  color: var(--soft);
+}
+
+.ui-skeleton .ui-preview {
+  animation: ui-breathe 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes ui-breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.ui-empty {
+  display: grid;
+  justify-items: center;
+  padding: 0 0 80px;
+  text-align: center;
+}
+
+.ui-empty canvas {
+  width: min(560px, 100%);
+  margin-bottom: 24px;
+}
+
+.ui-empty h2 {
+  font-family: var(--font-marker), cursive;
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ui-empty p {
+  max-width: 42ch;
+  margin: 12px 0 24px;
+  color: var(--soft);
+  font-size: 17px;
+  text-wrap: balance;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ui-button[data-danger]:hover {
+    background: #a82e12;
+  }
+
+  a.ui-preview:hover,
+  button.ui-preview:hover {
+    box-shadow: 0 0 0 3px var(--accent);
+  }
+
+  .ui-icon:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+
+  .ui-icon[data-danger]:hover {
+    color: var(--danger);
+  }
+}
+
+@media (max-width: 859px) {
+  .ui-auth {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 4px 12px;
+  }
+
+  .ui-auth aside {
+    display: none;
+  }
+
+  .ui-top {
+    height: 72px;
+  }
+
+  .ui-greeting > div:last-child {
+    width: 100%;
+  }
+
+  .ui-greeting .ui-button {
+    flex: 1 1 150px;
+    padding: 0 16px;
+  }
+}
+
+@media (max-width: 479px) {
+  .ui-dialog {
+    padding: 24px 20px 20px;
+  }
+
+  .ui-dialog-actions .ui-button {
+    flex: 1 1 auto;
+    padding-inline: 14px;
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-button,
+  .ui-scribble path {
+    transition: none;
+  }
+
+  .ui-dialog[open],
+  .ui-skeleton .ui-preview {
+    animation: none;
+  }
+
+  .ui-loading path[pathLength] {
+    animation: none;
+  }
+}

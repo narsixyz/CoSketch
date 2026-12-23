@@ -1,14 +1,16 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
+import { inkOn, paperOn, useBoardThemeStore } from '@/stores/board_theme.store';
 
-const transparentColor =
-  'linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%, #ccc), linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%, #ccc)';
-
-export const strokeColors = [
+const strokeColors = [
   { hex: 'transparent' },
   { hex: '#000000' },
+  { hex: '#2456e6' },
+  { hex: '#e2511f' },
+  { hex: '#14895c' },
   { hex: '#c0c0c0' },
   { hex: '#d9d9d9' },
   { hex: '#a38d84' },
@@ -29,9 +31,13 @@ export const strokeColors = [
   { hex: '#29b6f6' },
 ];
 
-export const backgroundColors = [
+const backgroundColors = [
   { hex: 'transparent' },
   { hex: '#ffffff' },
+  { hex: '#e9ebee' },
+  { hex: '#2456e6' },
+  { hex: '#e2511f' },
+  { hex: '#14895c' },
   { hex: '#f8f9fa' },
   { hex: '#f5f5f5' },
   { hex: '#e0f7fa' },
@@ -53,143 +59,43 @@ export const backgroundColors = [
 ];
 
 interface ColorPaletteProps {
+  title: string;
+  type: 'Stroke' | 'Background';
   selectedColor: string;
   setColor: (color: string) => void;
-  type: 'Stroke' | 'Background'; // Differentiate stroke and background
 }
 
-const ColorPalette: React.FC<ColorPaletteProps> = ({
-  selectedColor,
-  setColor,
-  type,
-}) => {
+/** The colours used most, with the rest a press away. */
+const ColorPalette = ({ title, type, selectedColor, setColor }: ColorPaletteProps) => {
+  const theme = useBoardThemeStore(s => s.theme);
   const [isOpen, setIsOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const colors = type === 'Stroke' ? strokeColors : backgroundColors;
-
-  const quickColors =
-    type === 'Background'
-      ? [colors[0], colors[1], colors[4], colors[7]]
-      : [colors[1], colors[3], colors[6], colors[8]];
-
-  // Close on outside click
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  const all = type === 'Stroke' ? strokeColors : backgroundColors;
+  const quick = type === 'Stroke' ? all.slice(1, 6) : all.slice(0, 5);
+  // A colour picked from the full set stays in view when it is folded away.
+  const folded = quick.some(({ hex }) => hex === selectedColor) ? quick : [...quick.slice(0, 4), { hex: selectedColor }];
+  // Black ink turns white on a dark board, so its swatch does too.
+  const shown = (hex: string) => (type === 'Stroke' ? inkOn(theme, hex) : paperOn(theme, hex));
 
   return (
-    <section className='relative mb-1' ref={ref}>
-      {/* Quick Color Selection */}
-      <p className='canvas-label'>{type}</p>
-      <div className='flex items-center gap-1.5'>
-        {quickColors.map(({ hex }) => (
+    <div role='group' aria-label={title}>
+      <p className='canvas-label'>{title}</p>
+      <div className='grid grid-cols-6 gap-1.5'>
+        {(isOpen ? all : folded).map(({ hex }) => (
           <button
             key={hex}
-            className={clsx(
-              'flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border-2 transition-all duration-150',
-              selectedColor === hex
-                ? 'border-[rgba(196,122,48,0.8)] shadow-[0_0_6px_rgba(196,122,48,0.35)]'
-                : 'border-transparent hover:border-white/20',
-            )}
-            style={{
-              backgroundColor: hex === 'transparent' ? 'white' : hex,
-              backgroundImage:
-                hex === 'transparent' ? transparentColor : 'none',
-              backgroundSize: '6px 6px',
-              backgroundPosition: '0 0, 3px 3px',
-            }}
-            onClick={() => {
-              if (selectedColor !== hex) {
-                setColor(hex);
-              }
-            }}
-            title={hex === 'transparent' ? 'Transparent' : hex}
-          ></button>
+            className={clsx('canvas-swatch', hex === 'transparent' && 'canvas-swatch-none')}
+            style={hex === 'transparent' ? undefined : { backgroundColor: shown(hex) }}
+            title={hex === 'transparent' ? 'None' : hex}
+            aria-label={hex === 'transparent' ? 'None' : hex}
+            aria-pressed={selectedColor === hex}
+            onClick={() => setColor(hex)}
+          />
         ))}
-
-        {/* Open Full Palette Button */}
-        <div className='ml-1 border-l border-white/10 pl-2'>
-          <button
-            onClick={() => setIsOpen(prev => !prev)}
-            className={clsx(
-              'flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border-2 transition-all duration-150 hover:border-white/20',
-              selectedColor === 'transparent'
-                ? 'border-white/30'
-                : 'border-transparent',
-            )}
-            style={{
-              backgroundColor:
-                selectedColor === 'transparent' ? 'white' : selectedColor,
-              backgroundImage:
-                selectedColor === 'transparent' ? transparentColor : 'none',
-              backgroundSize: '6px 6px',
-              backgroundPosition: '0 0, 3px 3px',
-            }}
-            title='More Colors'
-          ></button>
-        </div>
+        <button className='canvas-btn canvas-more' aria-label={isOpen ? 'Fewer colours' : 'More colours'} aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
+          <ChevronDown size={16} className={isOpen ? 'rotate-180' : undefined} />
+        </button>
       </div>
-
-      {/* Color Palette Dropdown */}
-      {isOpen && (
-        <div className='canvas-panel absolute top-6 left-full z-10 ml-5 w-52 rounded-xl p-4 text-white'>
-          <p className='canvas-label mb-3'>
-            {type === 'Stroke' ? 'Stroke Color' : 'Background Color'}
-          </p>
-
-          {/* Colors */}
-          <div className='mb-4 grid grid-cols-5 gap-1.5'>
-            {colors.map(({ hex }) => (
-              <button
-                key={hex}
-                className={clsx(
-                  'flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border-2 transition-all duration-150',
-                  selectedColor === hex
-                    ? 'border-[rgba(196,122,48,0.8)] shadow-[0_0_6px_rgba(196,122,48,0.3)]'
-                    : 'border-transparent hover:border-white/25',
-                )}
-                style={{
-                  backgroundColor: hex === 'transparent' ? 'white' : hex,
-                  backgroundImage:
-                    hex === 'transparent' ? transparentColor : 'none',
-                  backgroundSize: '6px 6px',
-                  backgroundPosition: '0 0, 3px 3px',
-                }}
-                onClick={() => {
-                  if (selectedColor !== hex) {
-                    setColor(hex);
-                  }
-                  // setIsOpen(false); // Close after selection
-                }}
-                title={hex === 'transparent' ? 'Transparent' : hex}
-              ></button>
-            ))}
-          </div>
-
-          {/* Hex Code Input */}
-          <p className='canvas-label mb-2'>Hex Code</p>
-          <div className='flex items-center gap-2 rounded-lg border border-[rgba(255,255,255,0.07)] bg-[rgba(255,255,255,0.04)] p-2'>
-            <span className='text-[rgba(175,162,142,0.5)] text-sm'>#</span>
-            <input
-              type='text'
-              className='w-full bg-transparent text-white outline-none'
-              value={
-                selectedColor === 'transparent'
-                  ? 'transparent'
-                  : selectedColor.replace('#', '')
-              }
-              readOnly
-            />
-          </div>
-        </div>
-      )}
-    </section>
+    </div>
   );
 };
 

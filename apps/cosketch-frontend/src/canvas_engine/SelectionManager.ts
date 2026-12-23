@@ -71,6 +71,17 @@ export class SelectionManager {
       });
     }
 
+    if (shape.type === 'Polygon' && shape.paths) {
+      // Odd number of edges to one side: the point is inside.
+      const corners = shape.paths;
+      return corners.reduce((inside, [ax, ay], i) => {
+        const [bx, by] = corners[(i || corners.length) - 1];
+        const crosses =
+          ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax;
+        return crosses ? !inside : inside;
+      }, false);
+    }
+
     // For other shapes, use the existing logic
     const minX = Math.min(shape.x1, shape.x2);
     const maxX = Math.max(shape.x1, shape.x2);
@@ -441,8 +452,8 @@ export class SelectionManager {
 
   public updateDrag(deltaX: number, deltaY: number) {
     if (this.selectedShape && this.isDragging) {
-      if (this.selectedShape.type === 'Freehand' && this.selectedShape.paths) {
-        // For freehand shapes, update all points in the path
+      if (this.selectedShape.paths) {
+        // For freehand shapes and polygons, update all points in the path
         this.selectedShape.paths = this.selectedShape.paths.map(point => [
           point[0] + deltaX,
           point[1] + deltaY,
@@ -502,6 +513,7 @@ export class SelectionManager {
     if (!this.selectedShape || !this.isResizing || !this.activeHandle) return;
 
     const shape = this.selectedShape;
+    const { x1, y1, x2, y2 } = shape;
     switch (this.activeHandle) {
       case 'top-left':
         shape.x1 += deltaX;
@@ -534,6 +546,16 @@ export class SelectionManager {
     }
 
     this.ensureMinimumSize(shape);
+
+    // Corners keep their place within the box as it changes size.
+    if (shape.type === 'Polygon' && shape.paths) {
+      const scaleX = x2 === x1 ? 1 : (shape.x2 - shape.x1) / (x2 - x1);
+      const scaleY = y2 === y1 ? 1 : (shape.y2 - shape.y1) / (y2 - y1);
+      shape.paths = shape.paths.map(([x, y]) => [
+        shape.x1 + (x - x1) * scaleX,
+        shape.y1 + (y - y1) * scaleY,
+      ]);
+    }
   }
 
   // Ends resizing operation

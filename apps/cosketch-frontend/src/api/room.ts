@@ -16,8 +16,6 @@ export const createRoom = async (name: string) => {
       { roomName: name },
       { headers: getAuthHeaders() },
     );
-
-    await new Promise(resolve => setTimeout(resolve, 3000));
     return response.data;
   } catch (error: unknown) {
     if (axios.isAxiosError(error)) {
@@ -72,9 +70,6 @@ export const getRooms = async () => {
     const response = await axios.get(`${HTTP_URL}/room/rooms`, {
       headers: getAuthHeaders(),
     });
-
-    await new Promise(resolve => setTimeout(resolve, 1000));
-
     return response.data;
   } catch (error: unknown) {
     // console.error('Error fetching rooms:', error);
@@ -98,7 +93,6 @@ export const verifyUserInRoom = async (roomId: string) => {
       { roomId },
       { headers: getAuthHeaders() },
     );
-    await new Promise(resolve => setTimeout(resolve, 1000));
     return response.data;
   } catch (error: unknown) {
     if (axios.isAxiosError(error)) {

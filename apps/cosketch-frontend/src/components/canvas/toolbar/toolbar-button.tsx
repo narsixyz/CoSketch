@@ -1,38 +1,23 @@
-import React from 'react';
+import type { LucideIcon } from 'lucide-react';
+import clsx from 'clsx';
 import Tooltip from './tooltip';
 
 interface ToolbarButtonProps {
-  id: number;
-  tooltip: string;
-  isSelected?: boolean;
-  onClick?: () => void;
-  icon: React.ElementType;
+  id: string;
+  label: string;
+  isSelected: boolean;
+  onClick: () => void;
+  icon: LucideIcon;
 }
 
-const ToolbarButton: React.FC<ToolbarButtonProps> = ({
-  icon: Icon,
-  isSelected,
-  onClick,
-  id,
-  tooltip,
-}) => {
-  return (
-    <div className='group relative flex'>
-      <button
-        onClick={onClick}
-        className={`canvas-btn relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg ${
-          isSelected ? 'canvas-btn-selected' : ''
-        }`}
-      >
-        <Icon size={15} />
-        <span className='absolute right-1 bottom-0.5 text-[8px] opacity-40 select-none'>
-          {id}
-        </span>
-      </button>
-
-      <Tooltip tooltip={tooltip} />
-    </div>
-  );
-};
+const ToolbarButton = ({ icon: Icon, isSelected, onClick, id, label }: ToolbarButtonProps) => (
+  <div className='group relative'>
+    <button className={clsx('canvas-btn canvas-tool relative', isSelected && 'canvas-btn-selected')} aria-label={label} aria-pressed={isSelected} onClick={onClick}>
+      <Icon size={17} />
+      <span className='canvas-key'>{id}</span>
+    </button>
+    <Tooltip tooltip={`${label}, ${id}`} />
+  </div>
+);
 
 export default ToolbarButton;

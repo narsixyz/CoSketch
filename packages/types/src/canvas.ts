@@ -7,6 +7,7 @@ export const shapeTypes = [
   "Ellipse",
   "Arrow",
   "Line",
+  "Polygon",
   "Freehand",
   "Text",
   "Selection",
